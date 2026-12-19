@@ -265,3 +265,23 @@ a {
     grid-template-columns: 1fr;
   }
 }
+
+html,
+body {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+img,
+.site-main,
+.form-grid,
+.picks-grid,
+.founding-grid,
+.hero-band {
+  max-width: 100%;
+}
+
+.simple-list li,
+.disciplines-list li {
+  flex-wrap: wrap;
+}
