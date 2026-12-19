@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <link rel="stylesheet" href="styles.css?v=4" />
+  <link rel="stylesheet" href="styles.css?v=5" />
 </head>
 <body>
   <div id="marginalia-loader" class="loader-curtain" aria-hidden="false">
@@ -47,14 +47,54 @@
     </div>
   </div>
 
-  <main id="marginalia-app">
-    <header class="site-header">
-      <a href="#/" class="brand-wordmark">The Marginalia</a>
-      <button id="contributor-signin-btn" type="button">Contributor Sign In</button>
-    </header>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="#/" class="brand-wordmark" data-route="/">The Marginalia</a>
+      <button type="button" class="nav-toggle" id="nav-toggle" aria-label="Toggle navigation" aria-expanded="false">
+        <span></span><span></span><span></span>
+      </button>
+      <nav class="site-nav" id="site-nav" aria-label="Primary">
+        <a href="#/journal" data-route="/journal">Journal</a>
+        <a href="#/events" data-route="/events">Events</a>
+        <a href="#/contributors" data-route="/contributors">Contributors</a>
+        <a href="#/propose" data-route="/propose">Propose</a>
+        <a href="#/contact" data-route="/contact">Contact</a>
+        <a href="#/login" data-route="/login" class="nav-pill" id="nav-auth-link">Contributor Sign In</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="app-root" class="site-main" tabindex="-1">
     <section id="app-content"></section>
   </main>
 
-  <script src="app.js?v=4"></script>
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div>
+        <div class="footer-brand">The Marginalia</div>
+        <p class="footer-tagline">A society for the curious, the creative &amp; the occasionally unconventional.</p>
+        <p class="footer-note">Independent creative publication &amp; multidisciplinary intellectual society.</p>
+      </div>
+      <div class="footer-links">
+        <div class="footer-col-title">Sections</div>
+        <a href="#/" data-route="/">Home</a>
+        <a href="#/journal" data-route="/journal">Journal Archive</a>
+        <a href="#/events" data-route="/events">Events &amp; Competitions</a>
+        <a href="#/contributors" data-route="/contributors">Contributors</a>
+      </div>
+      <div class="footer-links">
+        <div class="footer-col-title">Participate</div>
+        <a href="#/propose" data-route="/propose">Propose an Idea</a>
+        <a href="#/contact" data-route="/contact">Contact &amp; Collaborations</a>
+        <a href="#/login" data-route="/login">Contributor &amp; Admin Portal</a>
+      </div>
+    </div>
+    <div class="container footer-bottom">
+      <span>&copy; <span id="footer-year">2026</span> The Marginalia. All rights reserved.</span>
+      <span class="footer-ornament">&bull; Read online &minus; works protected from download</span>
+    </div>
+  </footer>
+
+  <script src="app.js?v=5"></script>
 </body>
 </html>
