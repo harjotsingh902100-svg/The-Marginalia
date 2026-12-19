@@ -54,6 +54,10 @@ body {
 }
 
 .loader-curtain.is-open .loader-center { opacity: 0; }
+.loader-curtain.is-open {
+  visibility: hidden;
+  transition: visibility 0s linear 0.9s;
+}
 
 .loader-mark {
   font-family: 'Cormorant Garamond', serif;
