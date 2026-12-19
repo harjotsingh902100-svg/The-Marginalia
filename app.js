@@ -16,7 +16,7 @@ function openCurtain() {
   setTimeout(() => {
     loader.classList.add('is-open');
     loader.setAttribute('aria-hidden', 'true');
-  }, 600);
+  }, 2200);
 }
 
 function handleCredentialResponse(response) {
