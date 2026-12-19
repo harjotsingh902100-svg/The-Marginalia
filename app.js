@@ -19,13 +19,40 @@ function openCurtain() {
   }, 600);
 }
 
+function handleCredentialResponse(response) {
+  const content = document.getElementById('app-content');
+  if (content) {
+    content.innerHTML = '<p style="margin-top:1rem;">Signed in successfully! Verifying with backend...</p>';
+  }
+  callBackend('verifySignIn', { idToken: response.credential })
+    .then(data => {
+      if (content) {
+        content.innerHTML = '<p style="margin-top:1rem;"><strong>Connected!</strong> Google Sign-In + Apps Script backend are both working.</p>';
+      }
+      console.log('Backend response:', data);
+    })
+    .catch(err => {
+      if (content) {
+        content.innerHTML = '<p style="margin-top:1rem;color:#8b3a2b;">Backend error: ' + err.message + '</p>';
+      }
+    });
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   openCurtain();
 
   const signInBtn = document.getElementById('contributor-signin-btn');
   if (signInBtn) {
     signInBtn.addEventListener('click', () => {
-      alert('GitHub Pages frontend is connected. Next we wire Google Sign-In + backend actions.');
+      if (!window.google || !google.accounts || !google.accounts.id) {
+        alert('Google Sign-In is still loading. Wait 1 second and tap again.');
+        return;
+      }
+      google.accounts.id.initialize({
+        client_id: CLIENT_ID,
+        callback: handleCredentialResponse
+      });
+      google.accounts.id.prompt();
     });
   }
 });
