@@ -1,116 +1,757 @@
-const API_URL = 'https://script.google.com/macros/s/AKfycbzudhlMM82XUZ6E6feaVuDD29DAWM2FME-O9PNPcY3kloGY0L-Yl08uxuzJNspYCWw-Rg/exec';
-const CLIENT_ID = '743349602614-l1n50psue00i7qefanru983kjbo6rfb6.apps.googleusercontent.com';
+(function () {
+  const API_URL = 'https://script.google.com/macros/s/AKfycbzudhlMM82XUZ6E6feaVuDD29DAWM2FME-O9PNPcY3kloGY0L-Yl08uxuzJNspYCWw-Rg/exec';
+  const CLIENT_ID = '743349602614-l1n50psue00i7qefanru983kjbo6rfb6.apps.googleusercontent.com';
 
-async function callBackend(action, payload = {}) {
-  const res = await fetch(API_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({ action, payload })
-  });
-  return res.json();
-}
+  const STATE = {
+    boot: null,
+    session: null,
+    idToken: sessionStorage.getItem('marginalia_id_token') || '',
+    sessionId: sessionStorage.getItem('marginalia_sid') || ('sid_' + Math.random().toString(36).slice(2, 12)),
+    selectedCategory: 'all',
+    searchQuery: ''
+  };
+  sessionStorage.setItem('marginalia_sid', STATE.sessionId);
 
-function openCurtain() {
+  const root = document.getElementById('app-root') || document.getElementById('app-content');
   const loader = document.getElementById('marginalia-loader');
-  if (!loader) return;
-  setTimeout(() => {
-    loader.classList.add('is-open');
-    loader.setAttribute('aria-hidden', 'true');
-  }, 2200);
-}
+  const nav = document.getElementById('site-nav');
+  const navToggle = document.getElementById('nav-toggle');
+  const headerSignInBtn = document.getElementById('contributor-signin-btn');
 
-function triggerGoogleSignIn() {
-  if (!window.google || !google.accounts || !google.accounts.id) {
-    alert('Google Sign-In is still loading. Wait 1 second and tap again.');
-    return;
+  const footerYear = document.getElementById('footer-year');
+  if (footerYear) {
+    footerYear.textContent = String(new Date().getFullYear());
   }
-  google.accounts.id.initialize({
-    client_id: CLIENT_ID,
-    callback: handleCredentialResponse
-  });
-  google.accounts.id.prompt();
-}
 
-function handleCredentialResponse(response) {
-  const content = document.getElementById('app-content');
-  if (content) {
-    content.innerHTML = '<p style="margin-top:1rem;">Signed in successfully! Verifying with backend...</p>';
+  function hideLoader() {
+    if (!loader) return;
+    setTimeout(function () {
+      loader.classList.add('is-open');
+      loader.classList.add('is-hidden');
+      loader.setAttribute('aria-hidden', 'true');
+    }, 2200);
   }
-  callBackend('verifySignIn', { idToken: response.credential })
-    .then(data => {
-      if (content) {
-        content.innerHTML = '<p style="margin-top:1rem;"><strong>Connected!</strong> Google Sign-In + Apps Script backend are both working.</p>';
+
+  function escapeText(v) {
+    return String(v === null || v === undefined ? '' : v);
+  }
+
+  function el(tag, attrs, children) {
+    const node = document.createElement(tag);
+    if (attrs) {
+      Object.keys(attrs).forEach(k => {
+        const val = attrs[k];
+        if (k === 'class') node.className = val;
+        else if (k === 'text') node.textContent = val;
+        else if (k.startsWith('on') && typeof val === 'function') {
+          node.addEventListener(k.slice(2).toLowerCase(), val);
+        } else if (val !== false && val !== null && val !== undefined) {
+          node.setAttribute(k, String(val));
+        }
+      });
+    }
+    if (Array.isArray(children)) {
+      children.forEach(ch => {
+        if (ch === null || ch === undefined) return;
+        if (typeof ch === 'string' || typeof ch === 'number') {
+          node.appendChild(document.createTextNode(String(ch)));
+        } else {
+          node.appendChild(ch);
+        }
+      });
+    }
+    return node;
+  }
+
+  function formatSubtleDate(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return String(iso);
+    return d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+  }
+
+  async function runGas(fnName) {
+    const args = Array.prototype.slice.call(arguments, 1);
+    const payload = args.length <= 1 ? args[0] : args;
+    const res = await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: fnName, payload: payload })
+    });
+    const text = await res.text();
+    let data;
+    try {
+      data = JSON.parse(text);
+    } catch (_) {
+      throw new Error(text || 'Invalid response from backend');
+    }
+    if (data && data.ok === false) {
+      throw new Error(data.error || data.message || 'Backend returned an error');
+    }
+    return data && data.data !== undefined ? data.data : data;
+  }
+
+  function getRoute() {
+    const h = window.location.hash || '#/';
+    const clean = h.startsWith('#') ? h.slice(1) : h;
+    return clean || '/';
+  }
+
+  function navigate(path) {
+    const target = path.startsWith('/') ? path : '/' + path;
+    window.location.hash = '#' + target;
+  }
+
+  function updateNavActive(route) {
+    if (!nav) return;
+    nav.querySelectorAll('a[data-route]').forEach(a => {
+      const r = a.getAttribute('data-route');
+      a.classList.toggle('is-active', r === route || (r !== '/' && route.startsWith(r)));
+    });
+    const authLink = document.getElementById('nav-auth-link');
+    if (authLink) {
+      if (STATE.session) {
+        authLink.textContent = STATE.session.role === 'admin' ? 'Admin' : 'Dashboard';
+        authLink.setAttribute('href', STATE.session.role === 'admin' ? '#/admin' : '#/dashboard');
+        authLink.setAttribute('data-route', STATE.session.role === 'admin' ? '/admin' : '/dashboard');
+      } else {
+        authLink.textContent = 'Contributor Sign In';
+        authLink.setAttribute('href', '#/login');
+        authLink.setAttribute('data-route', '/login');
       }
-      console.log('Backend response:', data);
-    })
-    .catch(err => {
-      if (content) {
-        content.innerHTML = '<p style="margin-top:1rem;color:#8b3a2b;">Backend error: ' + err.message + '</p>';
+    }
+  }
+
+  if (navToggle && nav) {
+    navToggle.addEventListener('click', () => {
+      const open = nav.classList.toggle('is-open');
+      navToggle.setAttribute('aria-expanded', String(open));
+    });
+  }
+
+  document.addEventListener('click', e => {
+    const link = e.target.closest('a[data-route]');
+    if (link && nav && navToggle) {
+      nav.classList.remove('is-open');
+      navToggle.setAttribute('aria-expanded', 'false');
+    }
+  });
+
+  if (headerSignInBtn) {
+    headerSignInBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      navigate('/login');
+    });
+  }
+
+  /* ---------------- VIEWS ---------------- */
+
+  function renderHome() {
+    const data = STATE.boot || {};
+    const frag = document.createDocumentFragment();
+
+    const hero = el('section', { class: 'hero-band' }, [
+      el('div', null, [
+        el('div', { class: 'hero-kicker', text: 'Creative & Intellectual Society' }),
+        el('h1', { class: 'hero-title', text: 'The Marginalia' }),
+        el('p', { class: 'hero-tagline', text: data.tagline || 'Notes from the margins of art, science, culture & inquiry.' }),
+        el('p', {
+          class: 'hero-intro',
+          text: 'An independent creative publication and multidisciplinary intellectual society where literature meets inquiry-spanning poetry, prose, essays, visual art, music, psychology, philosophy, science, and live gatherings.'
+        }),
+        el('div', { class: 'hero-actions' }, [
+          el('a', { href: '#/journal', 'data-route': '/journal', class: 'btn btn-primary', text: 'Explore the Journal' }),
+          el('a', { href: '#/propose', 'data-route': '/propose', class: 'btn btn-secondary', text: 'Propose an Idea' }),
+          el('a', { href: '#/contact', 'data-route': '/contact', class: 'btn btn-secondary', text: 'Contact & Collaborations' })
+        ])
+      ]),
+      el('aside', { class: 'editorial-collage', 'aria-label': 'Disciplines' }, [
+        el('ul', { class: 'disciplines-list' }, [
+          el('li', null, [el('span', { text: 'Poetry, Prose & Creative Writing' }), el('span', { text: 'I' })]),
+          el('li', null, [el('span', { text: 'Essays & Opinion' }), el('span', { text: 'II' })]),
+          el('li', null, [el('span', { text: 'Photography & Visual Art' }), el('span', { text: 'III' })]),
+          el('li', null, [el('span', { text: 'Music & Culture' }), el('span', { text: 'IV' })]),
+          el('li', null, [el('span', { text: 'Psychology & Philosophy' }), el('span', { text: 'V' })]),
+          el('li', null, [el('span', { text: 'Science & Academic Writing' }), el('span', { text: 'VI' })]),
+          el('li', null, [el('span', { text: 'Events, Workshops & Exhibitions' }), el('span', { text: 'VII' })])
+        ])
+      ])
+    ]);
+    frag.appendChild(hero);
+
+    const picksSection = el('section', { class: 'section-block' }, [
+      el('div', { class: 'section-header' }, [
+        el('h2', { class: 'section-title', text: "Editor's Picks" }),
+        el('a', { href: '#/journal', 'data-route': '/journal', class: 'section-sub', text: 'Full archive ->' })
+      ])
+    ]);
+    if (!data.editorsPicks || data.editorsPicks.length === 0) {
+      picksSection.appendChild(el('p', { class: 'section-sub', text: 'Curated selections will appear here as issues are released.' }));
+    } else {
+      const grid = el('div', { class: 'picks-grid' });
+      data.editorsPicks.forEach(item => {
+        const card = el('article', { class: 'pick-item' }, [
+          item.cover_url ? el('img', { src: item.cover_url, alt: item.title, class: 'pick-cover' }) : null,
+          el('div', { class: 'pick-cat', text: item.category_name }),
+          el('h3', { class: 'pick-title' }, [
+            el('a', { href: '#/article/' + encodeURIComponent(item.slug), 'data-route': '/article/' + item.slug, text: item.title })
+          ]),
+          el('p', { class: 'pick-excerpt', text: item.short_description }),
+          el('div', {
+            class: 'subtle-date',
+            text: (item.author && item.author.display_name ? item.author.display_name + ' · ' : '') + formatSubtleDate(item.published_at)
+          })
+        ]);
+        grid.appendChild(card);
+      });
+      picksSection.appendChild(grid);
+    }
+    frag.appendChild(picksSection);
+
+    const eventsSection = el('section', { class: 'section-block' }, [
+      el('div', { class: 'section-header' }, [
+        el('h2', { class: 'section-title', text: 'Upcoming Events' }),
+        el('a', { href: '#/events', 'data-route': '/events', class: 'section-sub', text: 'All events & competitions ->' })
+      ])
+    ]);
+    if (!data.upcomingEvents || data.upcomingEvents.length === 0) {
+      eventsSection.appendChild(el('p', { class: 'section-sub', text: 'No upcoming gatherings scheduled right now.' }));
+    } else {
+      const list = el('ul', { class: 'simple-list' });
+      data.upcomingEvents.forEach(ev => {
+        list.appendChild(el('li', null, [
+          el('a', { href: '#/event/' + encodeURIComponent(ev.event_id), 'data-route': '/event/' + ev.event_id, text: ev.title }),
+          el('span', { class: 'subtle-date', text: (ev.event_type ? ev.event_type + ' · ' : '') + formatSubtleDate(ev.event_date) })
+        ]));
+      });
+      eventsSection.appendChild(list);
+    }
+    frag.appendChild(eventsSection);
+
+    const aboutSection = el('section', { class: 'section-block', id: 'about' }, [
+      el('div', { class: 'section-header' }, [
+        el('h2', { class: 'section-title', text: 'About The Marginalia' })
+      ]),
+      el('p', {
+        class: 'hero-intro',
+        text: 'The Marginalia exists for the notes written in the margins-where disciplined scholarship meets imaginative risk. We publish thoughtful creative and intellectual work across disciplines and host conversations, workshops, exhibitions, and competitions open to curious minds.'
+      }),
+      el('div', { class: 'founding-grid' }, [
+        el('div', { class: 'founding-card' }, [
+          el('div', { class: 'founding-role', text: 'Editorial & Society' }),
+          el('div', { class: 'founding-name', text: 'Founding Editorial Circle' }),
+          el('div', { class: 'subtle-date', text: 'Curating print-grade essays, poetry, and visual inquiry.' })
+        ]),
+        el('div', { class: 'founding-card' }, [
+          el('div', { class: 'founding-role', text: 'Programming & Gatherings' }),
+          el('div', { class: 'founding-name', text: 'Events & Competitions Desk' }),
+          el('div', { class: 'subtle-date', text: 'Hosting salons, workshops, exhibitions, and open calls.' })
+        ]),
+        el('div', { class: 'founding-card' }, [
+          el('div', { class: 'founding-role', text: 'Cross-Disciplinary Craft' }),
+          el('div', { class: 'founding-name', text: 'Visual, Cultural & Science Fellows' }),
+          el('div', { class: 'subtle-date', text: 'Bridging arts, humanities, music, and empirical thought.' })
+        ])
+      ])
+    ]);
+    frag.appendChild(aboutSection);
+
+    const newsSection = el('section', { class: 'section-block' }, [
+      el('div', { class: 'section-header' }, [
+        el('h2', { class: 'section-title', text: 'Dispatches & Newsletter' }),
+        el('span', { class: 'section-sub', text: 'Receive notices when new publications and events go live.' })
+      ]),
+      renderNewsletterForm()
+    ]);
+    frag.appendChild(newsSection);
+
+    root.innerHTML = '';
+    root.appendChild(frag);
+  }
+
+  function renderNewsletterForm() {
+    const statusBox = el('div');
+    const nameInput = el('input', { type: 'text', placeholder: 'Your name (optional)' });
+    const emailInput = el('input', { type: 'email', required: true, placeholder: 'you@example.com' });
+    const form = el('form', {
+      class: 'form-grid',
+      onsubmit: async function (e) {
+        e.preventDefault();
+        statusBox.innerHTML = '';
+        try {
+          const res = await runGas('apiSubscribeNewsletter', {
+            name: nameInput.value,
+            email: emailInput.value
+          });
+          statusBox.appendChild(el('div', { class: 'notice', text: res.message || 'Subscribed.' }));
+          form.reset();
+        } catch (err) {
+          statusBox.appendChild(el('div', { class: 'notice', text: err.message }));
+        }
+      }
+    }, [
+      el('div', { class: 'field' }, [el('label', { text: 'Name' }), nameInput]),
+      el('div', { class: 'field' }, [el('label', { text: 'Email *' }), emailInput]),
+      el('div', null, [el('button', { type: 'submit', class: 'btn btn-primary', text: 'Subscribe' })]),
+      statusBox
+    ]);
+    return form;
+  }
+
+  function renderJournal() {
+    const data = STATE.boot || {};
+    const frag = document.createDocumentFragment();
+    frag.appendChild(el('div', { class: 'section-header' }, [
+      el('h1', { class: 'section-title', text: 'Journal & Creative Archive' }),
+      el('span', { class: 'section-sub', text: 'Read online · Curated & approved works' })
+    ]));
+
+    const searchInput = el('input', {
+      type: 'search',
+      placeholder: 'Search by title, author, or keyword...',
+      value: STATE.searchQuery,
+      oninput: function () {
+        STATE.searchQuery = searchInput.value;
+        drawResults();
       }
     });
-}
 
-function getRoute() {
-  const hash = window.location.hash || '#/';
-  return hash.startsWith('#') ? hash.slice(1) || '/' : hash;
-}
+    const catSelect = el('select', {
+      onchange: function () {
+        STATE.selectedCategory = catSelect.value;
+        drawResults();
+      }
+    }, [el('option', { value: 'all', text: 'All Categories' })].concat(
+      (data.categories || []).map(c => el('option', { value: c.category_id, text: c.name }))
+    ));
+    catSelect.value = STATE.selectedCategory;
 
-function renderRoute() {
-  const content = document.getElementById('app-content');
-  if (!content) return;
+    frag.appendChild(el('div', { class: 'form-grid', style: 'margin-bottom:28px' }, [
+      el('div', { class: 'field' }, [el('label', { text: 'Search' }), searchInput]),
+      el('div', { class: 'field' }, [el('label', { text: 'Category' }), catSelect])
+    ]));
 
-  const route = getRoute();
-  const views = {
-    '/': `
-      <h1>The Marginalia</h1>
-      <p>A society for the curious, the creative &amp; the occasionally unconventional.</p>
-      <p>Use the navigation above to explore the Journal Archive, Events, Contributors, Proposals, or Contact.</p>
-    `,
-    '/journal': `
-      <h1>Journal Archive</h1>
-      <p>Essays, notes, and multidisciplinary works curated for online reading.</p>
-    `,
-    '/events': `
-      <h1>Events &amp; Competitions</h1>
-      <p>Upcoming gatherings, calls for entries, and society features.</p>
-    `,
-    '/contributors': `
-      <h1>Contributors</h1>
-      <p>Writers, thinkers, and creators contributing to The Marginalia.</p>
-    `,
-    '/propose': `
-      <h1>Propose an Idea</h1>
-      <p>Share a piece, theme, or collaborative concept with the editorial team.</p>
-    `,
-    '/contact': `
-      <h1>Contact &amp; Collaborations</h1>
-      <p>Reach out to connect or collaborate with The Marginalia.</p>
-    `,
-    '/login': `
-      <h1>Contributor &amp; Admin Portal</h1>
-      <p>Sign in with your Google account to verify contributor access.</p>
-      <button id="portal-signin-btn" type="button" style="margin-top:0.75rem;padding:0.55rem 1.1rem;cursor:pointer;">Sign In with Google</button>
-    `
-  };
+    const resultsContainer = el('div', { class: 'picks-grid' });
+    frag.appendChild(resultsContainer);
 
-  content.innerHTML = views[route] || views['/'];
+    function drawResults() {
+      resultsContainer.innerHTML = '';
+      const q = STATE.searchQuery.toLowerCase().trim();
+      const filtered = (data.journal || []).filter(item => {
+        const catMatch = STATE.selectedCategory === 'all' || item.category_id === STATE.selectedCategory;
+        if (!catMatch) return false;
+        if (!q) return true;
+        const hay = [
+          item.title,
+          item.short_description,
+          item.keywords,
+          item.author && item.author.display_name
+        ].join(' ').toLowerCase();
+        return hay.indexOf(q) !== -1;
+      });
 
-  const portalBtn = document.getElementById('portal-signin-btn');
-  if (portalBtn) {
-    portalBtn.addEventListener('click', triggerGoogleSignIn);
+      if (filtered.length === 0) {
+        resultsContainer.appendChild(el('p', { class: 'section-sub', text: 'No published works match your filter.' }));
+        return;
+      }
+
+      filtered.forEach(item => {
+        const authorLink = (item.author && item.author.profile_slug)
+          ? el('a', { href: '#/contributor/' + encodeURIComponent(item.author.profile_slug), 'data-route': '/contributor/' + item.author.profile_slug, text: item.author.display_name })
+          : el('span', { text: (item.author && item.author.display_name) || 'Contributor' });
+
+        resultsContainer.appendChild(el('article', { class: 'pick-item' }, [
+          item.cover_url ? el('img', { src: item.cover_url, alt: item.title, class: 'pick-cover' }) : null,
+          el('div', { class: 'pick-cat', text: item.category_name }),
+          el('h2', { class: 'pick-title' }, [
+            el('a', { href: '#/article/' + encodeURIComponent(item.slug), 'data-route': '/article/' + item.slug, text: item.title })
+          ]),
+          el('p', { class: 'pick-excerpt', text: item.short_description }),
+          el('div', { class: 'subtle-date' }, [authorLink, el('span', { text: ' · ' + formatSubtleDate(item.published_at) })])
+        ]));
+      });
+    }
+
+    drawResults();
+    root.innerHTML = '';
+    root.appendChild(frag);
   }
-}
 
-document.addEventListener('DOMContentLoaded', () => {
-  openCurtain();
-  renderRoute();
+  function renderArticle(slug) {
+    const data = STATE.boot || {};
+    const item = (data.journal || []).find(w => w.slug === slug || w.submission_id === slug);
+    if (!item) {
+      render404('Article not found.');
+      return;
+    }
+
+    const authorEl = (item.author && item.author.profile_slug)
+      ? el('a', { href: '#/contributor/' + encodeURIComponent(item.author.profile_slug), 'data-route': '/contributor/' + item.author.profile_slug, text: item.author.display_name })
+      : el('span', { text: (item.author && item.author.display_name) || 'Contributor' });
+
+    const shell = el('article', { class: 'article-shell' }, [
+      el('div', { class: 'pick-cat', text: item.category_name }),
+      el('h1', { class: 'article-title', text: item.title }),
+      el('div', { class: 'article-byline' }, [
+        authorEl,
+        el('span', { class: 'subtle-date', text: formatSubtleDate(item.published_at) })
+      ]),
+      item.cover_url ? el('img', { src: item.cover_url, alt: item.title, class: 'article-cover' }) : null,
+      el('div', { class: 'article-body', text: item.content_text || '' })
+    ]);
+
+    root.innerHTML = '';
+    root.appendChild(shell);
+  }
+
+  function renderEvents(eventId) {
+    const data = STATE.boot || {};
+    const events = data.allEvents || [];
+    if (eventId) {
+      const ev = events.find(x => x.event_id === eventId);
+      if (!ev) {
+        render404('Event not found.');
+        return;
+      }
+      const wrap = el('article', { class: 'article-shell' }, [
+        el('div', { class: 'pick-cat', text: ev.event_type || 'Event' }),
+        el('h1', { class: 'article-title', text: ev.title }),
+        el('div', { class: 'article-byline' }, [
+          el('span', { text: formatSubtleDate(ev.event_date) }),
+          ev.location ? el('span', { text: ' · ' + ev.location }) : null
+        ]),
+        el('p', { class: 'article-body', text: ev.full_description || ev.short_description || '' })
+      ]);
+      if (ev.photos && ev.photos.length) {
+        ev.photos.forEach(url => {
+          wrap.appendChild(el('img', { src: url, alt: ev.title, class: 'article-cover' }));
+        });
+      }
+      root.innerHTML = '';
+      root.appendChild(wrap);
+      return;
+    }
+
+    const frag = document.createDocumentFragment();
+    frag.appendChild(el('div', { class: 'section-header' }, [
+      el('h1', { class: 'section-title', text: 'Events & Competitions' }),
+      el('span', { class: 'section-sub', text: 'Gatherings, workshops, exhibitions & open calls' })
+    ]));
+
+    if (!events.length) {
+      frag.appendChild(el('p', { class: 'section-sub', text: 'No published events right now.' }));
+    } else {
+      const list = el('ul', { class: 'simple-list' });
+      events.forEach(ev => {
+        list.appendChild(el('li', null, [
+          el('div', null, [
+            el('a', { href: '#/event/' + encodeURIComponent(ev.event_id), 'data-route': '/event/' + ev.event_id, text: ev.title }),
+            el('div', { class: 'pick-excerpt', text: ev.short_description })
+          ]),
+          el('span', { class: 'subtle-date', text: (ev.event_type ? ev.event_type + ' · ' : '') + formatSubtleDate(ev.event_date) })
+        ]));
+      });
+      frag.appendChild(list);
+    }
+
+    root.innerHTML = '';
+    root.appendChild(frag);
+  }
+
+  function renderContributors(slug) {
+    const data = STATE.boot || {};
+    const contributors = data.contributors || [];
+    if (slug) {
+      const c = contributors.find(x => x.profile_slug === slug);
+      if (!c) {
+        render404('Contributor profile not found.');
+        return;
+      }
+      const box = el('div', { class: 'article-shell' }, [
+        c.photo_url ? el('img', { src: c.photo_url, alt: c.display_name, class: 'pick-cover', style: 'max-width:240px' }) : null,
+        el('h1', { class: 'article-title', text: c.display_name }),
+        c.short_bio ? el('p', { class: 'hero-tagline', text: c.short_bio }) : null,
+        c.full_bio ? el('p', { class: 'article-body', text: c.full_bio }) : null
+      ]);
+      if (c.works && c.works.length) {
+        box.appendChild(el('h2', { class: 'section-title', style: 'margin-top:28px', text: 'Published Works' }));
+        const ul = el('ul', { class: 'simple-list' });
+        c.works.forEach(w => {
+          ul.appendChild(el('li', null, [
+            el('a', { href: '#/article/' + encodeURIComponent(w.slug), 'data-route': '/article/' + w.slug, text: w.title }),
+            el('span', { class: 'subtle-date', text: w.category_name })
+          ]));
+        });
+        box.appendChild(ul);
+      }
+      root.innerHTML = '';
+      root.appendChild(box);
+      return;
+    }
+
+    const frag = document.createDocumentFragment();
+    frag.appendChild(el('div', { class: 'section-header' }, [
+      el('h1', { class: 'section-title', text: 'Contributors' })
+    ]));
+    const grid = el('div', { class: 'picks-grid' });
+    contributors.forEach(c => {
+      const card = el('article', { class: 'pick-item' }, [
+        c.photo_url ? el('img', { src: c.photo_url, alt: c.display_name, class: 'pick-cover' }) : null,
+        el('h2', { class: 'pick-title' }, [
+          el('a', { href: '#/contributor/' + encodeURIComponent(c.profile_slug), 'data-route': '/contributor/' + c.profile_slug, text: c.display_name })
+        ]),
+        c.short_bio ? el('p', { class: 'pick-excerpt', text: c.short_bio }) : null
+      ]);
+      grid.appendChild(card);
+    });
+    frag.appendChild(grid);
+    root.innerHTML = '';
+    root.appendChild(frag);
+  }
+
+  function renderContact() {
+    const out = el('div');
+    const nameI = el('input', { type: 'text', required: true });
+    const emailI = el('input', { type: 'email', required: true });
+    const subjI = el('input', { type: 'text', placeholder: 'Partnership / Collaboration / Enquiry' });
+    const msgI = el('textarea', { rows: 5, required: true });
+
+    const form = el('form', {
+      class: 'form-grid',
+      onsubmit: async function (e) {
+        e.preventDefault();
+        out.innerHTML = '';
+        try {
+          const res = await runGas('apiSubmitContact', {
+            name: nameI.value,
+            email: emailI.value,
+            subject: subjI.value,
+            message: msgI.value
+          });
+          out.appendChild(el('div', { class: 'notice', text: res.message || 'Message sent.' }));
+          form.reset();
+        } catch (err) {
+          out.appendChild(el('div', { class: 'notice', text: err.message }));
+        }
+      }
+    }, [
+      el('div', { class: 'field' }, [el('label', { text: 'Your Name *' }), nameI]),
+      el('div', { class: 'field' }, [el('label', { text: 'Email *' }), emailI]),
+      el('div', { class: 'field' }, [el('label', { text: 'Subject' }), subjI]),
+      el('div', { class: 'field' }, [el('label', { text: 'Message *' }), msgI]),
+      el('div', null, [el('button', { type: 'submit', class: 'btn btn-primary', text: 'Send Note' })]),
+      out
+    ]);
+
+    root.innerHTML = '';
+    root.appendChild(el('div', null, [
+      el('div', { class: 'section-header' }, [
+        el('h1', { class: 'section-title', text: 'Contact & Collaborations' })
+      ]),
+      form
+    ]));
+  }
+
+  function renderPropose() {
+    const out = el('div');
+    const nameI = el('input', { type: 'text', required: true });
+    const emailI = el('input', { type: 'email', required: true });
+    const typeS = el('select', null, [
+      'Event', 'Workshop', 'Exhibition', 'Collaboration', 'Creative Initiative'
+    ].map(t => el('option', { value: t, text: t })));
+    const titleI = el('input', { type: 'text', required: true });
+    const timeI = el('input', { type: 'text', placeholder: 'Suggested month or timeframe' });
+    const descI = el('textarea', { rows: 5, required: true });
+
+    const form = el('form', {
+      class: 'form-grid',
+      onsubmit: async function (e) {
+        e.preventDefault();
+        out.innerHTML = '';
+        try {
+          const res = await runGas('apiSubmitProposal', {
+            name: nameI.value,
+            email: emailI.value,
+            type: typeS.value,
+            title: titleI.value,
+            timeline: timeI.value,
+            description: descI.value
+          });
+          out.appendChild(el('div', { class: 'notice', text: res.message || 'Proposal submitted.' }));
+          form.reset();
+        } catch (err) {
+          out.appendChild(el('div', { class: 'notice', text: err.message }));
+        }
+      }
+    }, [
+      el('div', { class: 'field' }, [el('label', { text: 'Your Name *' }), nameI]),
+      el('div', { class: 'field' }, [el('label', { text: 'Email *' }), emailI]),
+      el('div', { class: 'field' }, [el('label', { text: 'Proposal Type' }), typeS]),
+      el('div', { class: 'field' }, [el('label', { text: 'Idea Title *' }), titleI]),
+      el('div', { class: 'field' }, [el('label', { text: 'Suggested Timeline' }), timeI]),
+      el('div', { class: 'field' }, [el('label', { text: 'Description *' }), descI]),
+      el('div', null, [el('button', { type: 'submit', class: 'btn btn-primary', text: 'Submit Proposal' })]),
+      out
+    ]);
+
+    root.innerHTML = '';
+    root.appendChild(el('div', null, [
+      el('div', { class: 'section-header' }, [
+        el('h1', { class: 'section-title', text: 'Propose an Idea' }),
+        el('span', { class: 'section-sub', text: 'Events, workshops, exhibitions, collaborations & initiatives' })
+      ]),
+      form
+    ]));
+  }
+
+  function renderLogin() {
+    const statusBox = el('div');
+    const gsiMount = el('div', { id: 'gsi-btn-mount' });
+
+    const wrap = el('div', { class: 'article-shell' }, [
+      el('h1', { class: 'article-title', text: 'Contributor & Editorial Sign In' }),
+      el('p', {
+        class: 'hero-intro',
+        text: 'Sign in with your Google account to manage your contributor profile, track your submission, or access the editorial desk.'
+      }),
+      gsiMount,
+      statusBox
+    ]);
+
+    root.innerHTML = '';
+    root.appendChild(wrap);
+
+    const clientId = (STATE.boot && STATE.boot.googleClientId) || CLIENT_ID;
+    if (!clientId) {
+      statusBox.appendChild(el('div', { class: 'notice', text: 'Google Client ID not configured.' }));
+      return;
+    }
+
+    function initGsi() {
+      if (!window.google || !window.google.accounts || !window.google.accounts.id) {
+        setTimeout(initGsi, 200);
+        return;
+      }
+      window.google.accounts.id.initialize({
+        client_id: clientId,
+        callback: async function (response) {
+          if (!response || !response.credential) return;
+          statusBox.innerHTML = '';
+          statusBox.appendChild(el('div', { class: 'notice', text: 'Verifying session...' }));
+          try {
+            STATE.idToken = response.credential;
+            sessionStorage.setItem('marginalia_id_token', STATE.idToken);
+            const user = await runGas('apiVerifySession', STATE.idToken);
+            STATE.session = user;
+            updateNavActive(getRoute());
+            navigate(user && user.role === 'admin' ? '/admin' : '/dashboard');
+          } catch (err) {
+            statusBox.innerHTML = '';
+            statusBox.appendChild(el('div', { class: 'notice', text: err.message }));
+          }
+        }
+      });
+      window.google.accounts.id.renderButton(gsiMount, {
+        theme: 'outline',
+        size: 'large',
+        text: 'signin_with'
+      });
+    }
+    initGsi();
+  }
+
+  function render404(msg) {
+    root.innerHTML = '';
+    root.appendChild(el('div', { class: 'page-404' }, [
+      el('div', { class: 'code-404', text: '404' }),
+      el('h1', { class: 'section-title', text: 'Lost in the Margins' }),
+      el('p', { class: 'hero-intro', style: 'margin:12px auto 24px', text: msg || 'The page you looked for does not exist in this edition.' }),
+      el('a', { href: '#/', 'data-route': '/', class: 'btn btn-primary', text: 'Return Home' })
+    ]));
+  }
+
+  function renderRoute() {
+    if (!root) return;
+    let route = getRoute();
+    if (window.__INITIAL_ROUTE__ && window.__INITIAL_ROUTE__.page && window.location.hash === '') {
+      const p = window.__INITIAL_ROUTE__.page;
+      const s = window.__INITIAL_ROUTE__.slug;
+      window.__INITIAL_ROUTE__ = null;
+      route = s ? ('/' + p + '/' + s) : ('/' + p);
+    }
+
+    updateNavActive(route);
+
+    runGas('apiLogPageView', route, STATE.sessionId).catch(function () {});
+
+    if (route === '/' || route === '') {
+      renderHome();
+    } else if (route === '/journal') {
+      renderJournal();
+    } else if (route.startsWith('/article/')) {
+      renderArticle(decodeURIComponent(route.slice('/article/'.length)));
+    } else if (route === '/events') {
+      renderEvents('');
+    } else if (route.startsWith('/event/')) {
+      renderEvents(decodeURIComponent(route.slice('/event/'.length)));
+    } else if (route === '/contributors') {
+      renderContributors('');
+    } else if (route.startsWith('/contributor/')) {
+      renderContributors(decodeURIComponent(route.slice('/contributor/'.length)));
+    } else if (route === '/contact') {
+      renderContact();
+    } else if (route === '/propose') {
+      renderPropose();
+    } else if (route === '/login') {
+      renderLogin();
+    } else if (route === '/dashboard') {
+      if (!STATE.session) {
+        navigate('/login');
+        return;
+      }
+      if (typeof window.renderContributorDashboardView === 'function') {
+        window.renderContributorDashboardView({ root, el, runGas, STATE, formatSubtleDate });
+      }
+    } else if (route === '/admin') {
+      if (!STATE.session) {
+        navigate('/login');
+        return;
+      }
+      if (STATE.session.role !== 'admin') {
+        navigate('/dashboard');
+        return;
+      }
+      if (typeof window.renderAdminDashboardView === 'function') {
+        window.renderAdminDashboardView({ root, el, runGas, STATE, formatSubtleDate });
+      }
+    } else {
+      if (!window.location.hash || window.location.hash === '#' || window.location.hash === '#/') {
+        renderHome();
+      } else {
+        render404('Unknown route: ' + route);
+      }
+    }
+  }
+
   window.addEventListener('hashchange', renderRoute);
 
-  const signInBtn = document.getElementById('contributor-signin-btn');
-  if (signInBtn) {
-    signInBtn.addEventListener('click', (e) => {
-      e.preventDefault();
-      triggerGoogleSignIn();
+  runGas('apiGetBootstrapData')
+    .then(async function (boot) {
+      STATE.boot = boot || {};
+      if (STATE.idToken) {
+        try {
+          STATE.session = await runGas('apiVerifySession', STATE.idToken);
+        } catch (_) {
+          STATE.idToken = '';
+          sessionStorage.removeItem('marginalia_id_token');
+        }
+      }
+      renderRoute();
+      hideLoader();
+    })
+    .catch(function () {
+      STATE.boot = {};
+      renderRoute();
+      hideLoader();
     });
-  }
-});
+})();
