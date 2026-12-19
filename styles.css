@@ -36,7 +36,7 @@ body {
   bottom: 0;
   width: 50%;
   background: #1a1816;
-  transition: transform 0.9s cubic-bezier(0.77, 0, 0.175, 1);
+  transition: transform 1.2s cubic-bezier(0.77, 0, 0.175, 1);
 }
 
 .curtain-left { left: 0; }
@@ -79,7 +79,7 @@ body {
 
 .loader-curtain.is-open {
   visibility: hidden;
-  transition: visibility 0s linear 0.9s;
+  transition: visibility 0s linear 1.2s;
 }
 
 .loader-mark {
