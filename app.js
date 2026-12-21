@@ -558,9 +558,11 @@
     root.appendChild(frag);
   }
 
-  function renderArticle(slug) {
+    function renderArticle(slug) {
     const data = STATE.boot || {};
-    const item = (data.journal || []).find(w => w.slug === slug || w.submission_id === slug);
+    const journal = data.journal || [];
+    const idx = journal.findIndex(w => w.slug === slug || w.submission_id === slug);
+    const item = idx !== -1 ? journal[idx] : null;
     if (!item) {
       render404('Article not found.');
       return;
@@ -580,6 +582,45 @@
       item.cover_url ? el('img', { src: item.cover_url, alt: item.title, class: 'article-cover' }) : null,
       el('div', { class: 'article-body', text: item.content_text || '' })
     ]);
+
+    const folioNum = String(idx + 1).padStart(3, '0');
+    const disciplineMap = [
+      ['I', ['poetry', 'prose', 'creative']],
+      ['II', ['essay', 'opinion']],
+      ['III', ['photo', 'visual', 'art']],
+      ['IV', ['music', 'culture']],
+      ['V', ['psych', 'philosoph']],
+      ['VI', ['science', 'academic']],
+      ['VII', ['event', 'workshop', 'exhibition']]
+    ];
+    const catLower = String(item.category_name || '').toLowerCase();
+    const matchedNumeral = (disciplineMap.find(function (entry) {
+      return entry[1].some(function (kw) { return catLower.indexOf(kw) !== -1; });
+    }) || ['§'])[0];
+
+    const publishedStamp = item.published_at ? formatSubtleDate(item.published_at).toUpperCase() : 'ARCHIVE EDITION';
+
+    const stamp = el('div', { class: 'folio-stamp', 'aria-label': 'Archival folio stamp' }, [
+      el('div', { class: 'folio-stamp-meta' }, [
+        el('div', {
+          class: 'folio-stamp-code',
+          text: 'FOLIO NO. ' + folioNum + (item.category_name ? ' · ' + item.category_name : '')
+        }),
+        el('p', {
+          class: 'folio-stamp-note',
+          text: 'Ex bibliotheca marginalium — entered into the bound ledger.'
+        }),
+        el('span', {
+          class: 'folio-stamp-sub',
+          text: 'THE MARGINALIA · ' + publishedStamp
+        })
+      ]),
+      el('div', { class: 'folio-stamp-badge', 'aria-hidden': 'true' }, [
+        el('span', { class: 'folio-stamp-numeral', text: matchedNumeral }),
+        el('span', { class: 'folio-stamp-tag', text: 'FOLIO' })
+      ])
+    ]);
+    shell.appendChild(stamp);
 
     root.innerHTML = '';
     root.appendChild(shell);
