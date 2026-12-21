@@ -24,15 +24,15 @@
   }
 
   let loaderClosed = false;
-function hideLoader() {
-  if (!loader || loaderClosed) return;
-  loaderClosed = true;
-  loader.classList.add('is-open');
-  setTimeout(function () {
-    loader.classList.add('is-hidden');
-    loader.setAttribute('aria-hidden', 'true');
-  }, 1200); // wait for curtain CSS slide to finish
-}
+  function hideLoader() {
+    if (!loader || loaderClosed) return;
+    loaderClosed = true;
+    loader.classList.add('is-open');
+    setTimeout(function () {
+      loader.classList.add('is-hidden');
+      loader.setAttribute('aria-hidden', 'true');
+    }, 1200);
+  }
 
   function escapeText(v) {
     return String(v === null || v === undefined ? '' : v);
@@ -180,6 +180,143 @@ function hideLoader() {
       ])
     ]);
     frag.appendChild(hero);
+
+    // Recently Published Slideshow
+    const recentItems = (Array.isArray(data.journal) ? data.journal.slice() : []).sort(function (a, b) {
+      const da = new Date(a.published_at || a.created_at || 0).getTime();
+      const db = new Date(b.published_at || b.created_at || 0).getTime();
+      return db - da;
+    }).slice(0, 6);
+
+    const recentSection = el('section', { class: 'section-block' }, [
+      el('div', { class: 'section-header' }, [
+        el('h2', { class: 'section-title', text: 'Recently Published' }),
+        el('a', { href: '#/journal', 'data-route': '/journal', class: 'section-sub', text: 'All dispatches ->' })
+      ])
+    ]);
+
+    if (recentItems.length === 0) {
+      recentSection.appendChild(el('p', { class: 'section-sub', text: 'Newly published pieces will slide through here as issues go live.' }));
+    } else {
+      let slideIdx = 0;
+
+      const box = el('div', {
+        class: 'recent-slideshow',
+        onmouseenter: function () {
+          if (window.__marginaliaSlideTimer) {
+            clearInterval(window.__marginaliaSlideTimer);
+            window.__marginaliaSlideTimer = null;
+          }
+        },
+        onmouseleave: function () { startAuto(); }
+      });
+
+      const frame = el('div', { class: 'recent-slide-frame' });
+      const textCol = el('div');
+      const actionCol = el('div', { class: 'recent-slide-controls' });
+      const dotsRow = el('div', { class: 'recent-dots' });
+
+      function showSlide(nextIndex, animate) {
+        const count = recentItems.length;
+        slideIdx = ((nextIndex % count) + count) % count;
+        const item = recentItems[slideIdx];
+
+        const applyContent = function () {
+          textCol.innerHTML = '';
+          const authorName = (item.author && item.author.display_name) || item.attribution_name || 'Contributor';
+          const dateLabel = formatSubtleDate(item.published_at || item.created_at);
+
+          textCol.appendChild(el('div', { class: 'recent-slide-meta' }, [
+            el('span', { class: 'recent-badge', text: 'Recent #' + (slideIdx + 1) }),
+            item.category_name ? el('span', { class: 'subtle-date', text: item.category_name }) : null
+          ]));
+
+          textCol.appendChild(el('h3', { class: 'recent-slide-title' }, [
+            el('a', {
+              href: '#/article/' + encodeURIComponent(item.slug),
+              'data-route': '/article/' + item.slug,
+              text: item.title
+            })
+          ]));
+
+          if (item.short_description) {
+            textCol.appendChild(el('p', { class: 'recent-slide-excerpt', text: item.short_description }));
+          }
+
+          textCol.appendChild(el('div', {
+            class: 'subtle-date',
+            text: authorName + (dateLabel ? ' · ' + dateLabel : '')
+          }));
+
+          actionCol.innerHTML = '';
+          actionCol.appendChild(el('button', {
+            type: 'button',
+            class: 'recent-ctrl-btn',
+            'aria-label': 'Previous article',
+            text: '←',
+            onclick: function () { showSlide(slideIdx - 1, true); startAuto(); }
+          }));
+          actionCol.appendChild(el('button', {
+            type: 'button',
+            class: 'recent-ctrl-btn',
+            'aria-label': 'Next article',
+            text: '→',
+            onclick: function () { showSlide(slideIdx + 1, true); startAuto(); }
+          }));
+          actionCol.appendChild(el('a', {
+            href: '#/article/' + encodeURIComponent(item.slug),
+            'data-route': '/article/' + item.slug,
+            class: 'btn btn-secondary',
+            text: 'Read'
+          }));
+
+          Array.prototype.forEach.call(dotsRow.children, function (dot, i) {
+            dot.classList.toggle('is-active', i === slideIdx);
+          });
+        };
+
+        if (animate) {
+          frame.classList.add('is-fading');
+          setTimeout(function () {
+            applyContent();
+            frame.classList.remove('is-fading');
+          }, 220);
+        } else {
+          applyContent();
+        }
+      }
+
+      recentItems.forEach(function (_, i) {
+        dotsRow.appendChild(el('button', {
+          type: 'button',
+          class: 'recent-dot' + (i === 0 ? ' is-active' : ''),
+          'aria-label': 'Go to slide ' + (i + 1),
+          onclick: function () { showSlide(i, true); startAuto(); }
+        }));
+      });
+
+      function startAuto() {
+        if (window.__marginaliaSlideTimer) {
+          clearInterval(window.__marginaliaSlideTimer);
+          window.__marginaliaSlideTimer = null;
+        }
+        if (recentItems.length > 1) {
+          window.__marginaliaSlideTimer = setInterval(function () {
+            showSlide(slideIdx + 1, true);
+          }, 4500);
+        }
+      }
+
+      frame.appendChild(textCol);
+      frame.appendChild(actionCol);
+      box.appendChild(frame);
+      box.appendChild(dotsRow);
+      recentSection.appendChild(box);
+      showSlide(0, false);
+      startAuto();
+    }
+
+    frag.appendChild(recentSection);
 
     const picksSection = el('section', { class: 'section-block' }, [
       el('div', { class: 'section-header' }, [
@@ -674,6 +811,11 @@ function hideLoader() {
 
   function renderRoute() {
     if (!root) return;
+    if (window.__marginaliaSlideTimer) {
+      clearInterval(window.__marginaliaSlideTimer);
+      window.__marginaliaSlideTimer = null;
+    }
+
     let route = getRoute();
     if (window.__INITIAL_ROUTE__ && window.__INITIAL_ROUTE__.page && window.location.hash === '') {
       const p = window.__INITIAL_ROUTE__.page;
