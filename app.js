@@ -942,6 +942,65 @@
   if (getRoute() === '/' || getRoute() === '') {
     renderSkeletonHome();
   }
+
+    const netBanner = el('div', { class: 'editorial-net-banner', role: 'status', 'aria-live': 'polite' });
+  const netTitle = el('p', { class: 'editorial-net-title' });
+  const netMsg = el('p', { class: 'editorial-net-msg' });
+  const netRetryBtn = el('button', {
+    type: 'button',
+    class: 'editorial-net-btn',
+    text: 'Retry',
+    onclick: function () { window.location.reload(); }
+  });
+  const netCloseBtn = el('button', {
+    type: 'button',
+    class: 'editorial-net-btn',
+    'aria-label': 'Dismiss notice',
+    text: '×',
+    onclick: function () { netBanner.classList.remove('is-visible'); }
+  });
+
+  netBanner.appendChild(el('div', null, [netTitle, netMsg]));
+  netBanner.appendChild(el('div', { class: 'editorial-net-actions' }, [netRetryBtn, netCloseBtn]));
+  document.body.appendChild(netBanner);
+
+  function showNetBanner(title, msg, showRetry) {
+    netTitle.textContent = title;
+    netMsg.textContent = msg;
+    netRetryBtn.style.display = showRetry ? 'inline-block' : 'none';
+    netBanner.classList.add('is-visible');
+  }
+
+  function hideNetBanner() {
+    netBanner.classList.remove('is-visible');
+  }
+
+  window.addEventListener('offline', function () {
+    showNetBanner(
+      '§ The Telegraph Line Is Down',
+      'You appear to be reading offline. We’ll hold your place in the margins until the signal returns.',
+      false
+    );
+  });
+
+  window.addEventListener('online', function () {
+    showNetBanner(
+      '§ Signal Restored',
+      'The ink is flowing again—welcome back to the edition.',
+      false
+    );
+    setTimeout(hideNetBanner, 2800);
+  });
+
+  let slowTimer = setTimeout(function () {
+    if (!STATE.boot) {
+      showNetBanner(
+        '§ Still Consulting the Archives',
+        'The pages are taking a little longer than usual to arrive. Thank you for your patience.',
+        false
+      );
+    }
+  }, 4500);
   runGas('apiGetBootstrapData')
     .then(async function (boot) {
       STATE.boot = boot || {};
