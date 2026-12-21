@@ -1057,3 +1057,19 @@ img {
   border-color: #9e3b28;
   color: #9e3b28;
 }
+
+/* Serendipity button ("Pull from the Stack") */
+.serendipity-btn {
+  border-style: dashed;
+  border-color: rgba(158, 59, 40, 0.45);
+  color: #9e3b28;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-style 0.2s ease, transform 0.2s ease;
+}
+
+.serendipity-btn:hover {
+  background: rgba(158, 59, 40, 0.08);
+  border-color: #9e3b28;
+  border-style: solid;
+  transform: translateY(-1px);
+}
