@@ -78,7 +78,7 @@ window.renderAdminDashboardView = function (ctx) {
           { id: 'events', label: 'Events (' + data.events.length + ')' },
           { id: 'categories', label: 'Categories' },
           { id: 'inbox', label: 'Proposals & Inbox' },
-                    {
+          {
             id: 'applications',
             label: 'Applications (' + (data.users || []).filter(u => String(u.status || '').toLowerCase() === 'pending_approval').length + ')'
           },
@@ -103,7 +103,63 @@ window.renderAdminDashboardView = function (ctx) {
 
         const panel = el('div');
 
-        if (activeTab === 'submissions') {
+        if (activeTab === 'applications') {
+          const pendingContributors = (data.users || []).filter(
+            u => String(u.status || '').toLowerCase() === 'pending_approval'
+          );
+
+          panel.appendChild(el('h2', {
+            class: 'section-title',
+            text: 'Applications (' + pendingContributors.length + ')'
+          }));
+
+          if (!pendingContributors.length) {
+            panel.appendChild(el('p', {
+              class: 'section-sub',
+              text: 'No pending contributor applications right now.'
+            }));
+          } else {
+            const appsUl = el('ul', { class: 'simple-list' });
+            pendingContributors.forEach(u => {
+              const actions = el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;' }, [
+                el('button', {
+                  type: 'button',
+                  class: 'btn btn-primary',
+                  text: 'Approve',
+                  onclick: async function () {
+                    await runGas('apiApproveContributor', STATE.idToken, u.user_id);
+                    u.status = 'active';
+                    u.role = 'contributor';
+                    draw();
+                  }
+                }),
+                el('button', {
+                  type: 'button',
+                  class: 'btn btn-secondary',
+                  text: 'Reject',
+                  onclick: function () {
+                    showRejectApplicationModal_(u.display_name || u.email, async (reason) => {
+                      await runGas('apiRejectContributor', STATE.idToken, u.user_id, reason);
+                      u.status = 'active';
+                      u.role = 'reader';
+                      draw();
+                    });
+                  }
+                })
+              ]);
+
+              appsUl.appendChild(el('li', null, [
+                el('div', null, [
+                  el('strong', { text: u.display_name || u.email }),
+                  el('div', { class: 'subtle-date', text: u.email }),
+                  u.short_bio ? el('div', { class: 'pick-excerpt', text: u.short_bio }) : null
+                ]),
+                actions
+              ]));
+            });
+            panel.appendChild(appsUl);
+          }
+        } else if (activeTab === 'submissions') {
           if (!data.submissions.length) {
             panel.appendChild(el('p', { class: 'section-sub', text: 'No submissions yet.' }));
           } else {
@@ -489,3 +545,34 @@ window.renderAdminDashboardView = function (ctx) {
       root.appendChild(el('div', { class: 'notice', text: err.message }));
     });
 };
+
+function showRejectApplicationModal_(applicantName, onConfirm) {
+  const esc = (s) => String(s || '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+  const overlay = document.createElement('div');
+  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(28,24,20,0.48);display:flex;align-items:center;justify-content:center;padding:20px;z-index:9998;backdrop-filter:blur(3px);';
+  overlay.innerHTML =
+    '<div style="background:#fbf8f3;border:1px solid #e6dccf;border-radius:14px;max-width:440px;width:100%;padding:24px 22px;box-shadow:0 18px 48px rgba(0,0,0,0.18);font-family:inherit;">' +
+      '<h2 style="margin:0 0 6px;font-size:19px;color:#2b2520;">Reject Application</h2>' +
+      '<p style="margin:0 0 14px;font-size:14px;color:#5f554b;">' +
+        'Add a note for <strong>' + esc(applicantName) + '</strong> explaining why their application was not approved. This will be sent in their email.' +
+      '</p>' +
+      '<textarea id="margRejectReason" rows="4" placeholder="Write the reason here..." style="width:100%;box-sizing:border-box;border:1px solid #d6cbbd;border-radius:8px;padding:10px;font-family:inherit;font-size:14px;background:#fff;color:#2b2520;margin-bottom:16px;resize:vertical;"></textarea>' +
+      '<div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;">' +
+        '<button type="button" id="margRejectCancel" style="background:transparent;color:#5f554b;border:1px solid #d6cbbd;border-radius:8px;padding:8px 16px;font-size:14px;cursor:pointer;">Cancel</button>' +
+        '<button type="button" id="margRejectConfirm" style="background:#8f3d2e;color:#fff;border:none;border-radius:8px;padding:8px 16px;font-size:14px;font-weight:600;cursor:pointer;">Send Rejection</button>' +
+      '</div>' +
+    '</div>';
+
+  document.body.appendChild(overlay);
+  const close = () => overlay.remove();
+  overlay.querySelector('#margRejectCancel').onclick = close;
+  overlay.onclick = (e) => { if (e.target === overlay) close(); };
+  overlay.querySelector('#margRejectConfirm').onclick = () => {
+    const reason = overlay.querySelector('#margRejectReason').value.trim();
+    const btn = overlay.querySelector('#margRejectConfirm');
+    btn.disabled = true;
+    btn.textContent = 'Sending...';
+    close();
+    if (typeof onConfirm === 'function') onConfirm(reason);
+  };
+}
