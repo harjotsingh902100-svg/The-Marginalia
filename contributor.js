@@ -382,3 +382,37 @@ function showMarginaliaNoticeModal_(title, message) {
   overlay.querySelector('#margNoticeOk').onclick = close;
   overlay.onclick = (e) => { if (e.target === overlay) close(); };
 }
+
+function maybeShowWelcomeConfetti_(profile) {
+  if (!profile || !profile.user_id) return;
+  const key = 'marginalia_welcome_confetti_' + profile.user_id;
+  if (localStorage.getItem(key)) return;
+  localStorage.setItem(key, '1');
+
+  const colors = ['#7a5c3e', '#8f3d2e', '#c89b3c', '#5b7a68', '#d6cbbd'];
+  const container = document.createElement('div');
+  container.style.cssText = 'position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:9999;';
+  document.body.appendChild(container);
+
+  for (let i = 0; i < 90; i++) {
+    const p = document.createElement('span');
+    const size = 6 + Math.random() * 6;
+    const left = Math.random() * 100;
+    const delay = Math.random() * 0.4;
+    const dur = 1.8 + Math.random() * 1.4;
+    const rot = (Math.random() - 0.5) * 720;
+    p.style.cssText =
+      'position:absolute;top:-16px;left:' + left + '%;width:' + size + 'px;height:' + (size * 0.6) + 'px;' +
+      'background:' + colors[i % colors.length] + ';border-radius:2px;opacity:0.95;' +
+      'transform:rotate(' + rot + 'deg);' +
+      'transition:transform ' + dur + 's cubic-bezier(.16,.8,.32,1) ' + delay + 's, top ' + dur + 's ease-in ' + delay + 's, opacity 0.6s ease ' + (delay + dur - 0.6) + 's;';
+    container.appendChild(p);
+    requestAnimationFrame(() => {
+      p.style.top = (100 + Math.random() * 20) + '%';
+      p.style.transform = 'translateX(' + ((Math.random() - 0.5) * 140) + 'px) rotate(' + (rot + 360) + 'deg)';
+      p.style.opacity = '0';
+    });
+  }
+
+  setTimeout(() => container.remove(), 3800);
+}
