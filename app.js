@@ -23,14 +23,16 @@
     footerYear.textContent = String(new Date().getFullYear());
   }
 
-  function hideLoader() {
-    if (!loader) return;
-    setTimeout(function () {
-      loader.classList.add('is-open');
-      loader.classList.add('is-hidden');
-      loader.setAttribute('aria-hidden', 'true');
-    }, 2200);
-  }
+  let loaderClosed = false;
+function hideLoader() {
+  if (!loader || loaderClosed) return;
+  loaderClosed = true;
+  loader.classList.add('is-open');
+  setTimeout(function () {
+    loader.classList.add('is-hidden');
+    loader.setAttribute('aria-hidden', 'true');
+  }, 1200); // wait for curtain CSS slide to finish
+}
 
   function escapeText(v) {
     return String(v === null || v === undefined ? '' : v);
