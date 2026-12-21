@@ -16,6 +16,29 @@ window.renderAdminDashboardView = function (ctx) {
     });
   }
 
+  async function confirmAndRun(confirmText, gasFnName, idValue, statusTargetEl) {
+    if (!window.confirm(confirmText)) return;
+    if (statusTargetEl) {
+      statusTargetEl.innerHTML = '';
+      statusTargetEl.appendChild(el('div', { class: 'notice', text: 'Processing...' }));
+    }
+    try {
+      const res = await runGas(gasFnName, STATE.idToken, idValue);
+      if (statusTargetEl) {
+        statusTargetEl.innerHTML = '';
+        statusTargetEl.appendChild(el('div', { class: 'notice', text: res.message || 'Done.' }));
+      }
+      setTimeout(() => window.renderAdminDashboardView(ctx), 500);
+    } catch (err) {
+      if (statusTargetEl) {
+        statusTargetEl.innerHTML = '';
+        statusTargetEl.appendChild(el('div', { class: 'notice', text: err.message }));
+      } else {
+        window.alert(err.message);
+      }
+    }
+  }
+
   let activeTab = 'submissions';
 
   runGas('apiGetAdminDashboard', STATE.idToken)
@@ -224,6 +247,9 @@ window.renderAdminDashboardView = function (ctx) {
             evMsg
           ]));
 
+          const evActionMsg = el('div', { style: 'margin-bottom:12px;' });
+          panel.appendChild(evActionMsg);
+
           const ul = el('ul', { class: 'simple-list' });
           data.events.forEach(ev => {
             ul.appendChild(el('li', null, [
@@ -231,7 +257,22 @@ window.renderAdminDashboardView = function (ctx) {
                 el('strong', { text: ev.title }),
                 el('div', { class: 'subtle-date', text: ev.event_type + ' · ' + ev.location })
               ]),
-              el('span', { class: 'subtle-date', text: formatSubtleDate(ev.event_date) })
+              el('div', { style: 'display:flex;align-items:center;gap:12px;flex-wrap:wrap;' }, [
+                el('span', { class: 'subtle-date', text: formatSubtleDate(ev.event_date) }),
+                el('button', {
+                  type: 'button',
+                  class: 'btn btn-secondary',
+                  text: 'Delete Event',
+                  onclick: function () {
+                    confirmAndRun(
+                      'Delete "' + ev.title + '"? This cannot be undone.',
+                      'apiAdminDeleteEvent',
+                      ev.event_id,
+                      evActionMsg
+                    );
+                  }
+                })
+              ])
             ]));
           });
           panel.appendChild(ul);
@@ -264,11 +305,29 @@ window.renderAdminDashboardView = function (ctx) {
             cMsg
           ]));
 
+          const catActionMsg = el('div', { style: 'margin-bottom:12px;' });
+          panel.appendChild(catActionMsg);
+
           const ul = el('ul', { class: 'simple-list' });
           data.categories.forEach(c => {
             ul.appendChild(el('li', null, [
               el('span', { text: c.name }),
-              el('span', { class: 'subtle-date', text: 'Order ' + c.sort_order })
+              el('div', { style: 'display:flex;align-items:center;gap:12px;flex-wrap:wrap;' }, [
+                el('span', { class: 'subtle-date', text: 'Order ' + c.sort_order }),
+                el('button', {
+                  type: 'button',
+                  class: 'btn btn-secondary',
+                  text: 'Delete Category',
+                  onclick: function () {
+                    confirmAndRun(
+                      'Delete category "' + c.name + '"?',
+                      'apiAdminDeleteCategory',
+                      c.category_id,
+                      catActionMsg
+                    );
+                  }
+                })
+              ])
             ]));
           });
           panel.appendChild(ul);
@@ -325,8 +384,42 @@ window.renderAdminDashboardView = function (ctx) {
           });
           panel.appendChild(mUl);
         } else if (activeTab === 'users') {
+          const usrActionMsg = el('div', { style: 'margin-bottom:12px;' });
+          panel.appendChild(usrActionMsg);
+
           const ul = el('ul', { class: 'simple-list' });
           data.users.forEach(u => {
+            const actions = [];
+            if (u.status === 'deletion_requested') {
+              actions.push(el('button', {
+                type: 'button',
+                class: 'btn btn-secondary',
+                text: 'Deactivate Account',
+                onclick: async function () {
+                  await runGas('apiAdminProcessUserStatus', STATE.idToken, u.user_id, 'deactivated');
+                  window.renderAdminDashboardView(ctx);
+                }
+              }));
+            } else {
+              actions.push(el('span', { class: 'subtle-date', text: formatSubtleDate(u.created_at) }));
+            }
+
+            if (String(u.role || '').toLowerCase() !== 'admin') {
+              actions.push(el('button', {
+                type: 'button',
+                class: 'btn btn-secondary',
+                text: 'Remove Contributor',
+                onclick: function () {
+                  confirmAndRun(
+                    'Remove contributor "' + u.display_name + '" (' + u.email + ')?',
+                    'apiAdminRemoveContributor',
+                    u.user_id,
+                    usrActionMsg
+                  );
+                }
+              }));
+            }
+
             ul.appendChild(el('li', null, [
               el('div', null, [
                 el('strong', { text: u.display_name + ' (' + u.role + ')' }),
@@ -335,17 +428,7 @@ window.renderAdminDashboardView = function (ctx) {
                   text: u.email + ' · ' + u.visibility + ' · Status: ' + u.status
                 })
               ]),
-              u.status === 'deletion_requested'
-                ? el('button', {
-                    type: 'button',
-                    class: 'btn btn-secondary',
-                    text: 'Deactivate Account',
-                    onclick: async function () {
-                      await runGas('apiAdminProcessUserStatus', STATE.idToken, u.user_id, 'deactivated');
-                      window.renderAdminDashboardView(ctx);
-                    }
-                  })
-                : el('span', { class: 'subtle-date', text: formatSubtleDate(u.created_at) })
+              el('div', { style: 'display:flex;align-items:center;gap:10px;flex-wrap:wrap;' }, actions)
             ]));
           });
           panel.appendChild(ul);
