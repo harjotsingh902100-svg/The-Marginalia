@@ -177,9 +177,6 @@
               navigate('/article/' + encodeURIComponent(pick.slug || pick.submission_id));
             }
           }),
-          el('a', { href: '#/propose', 'data-route': '/propose', class: 'btn btn-secondary', text: 'Propose an Idea' }),
-          el('a', { href: '#/contact', 'data-route': '/contact', class: 'btn btn-secondary', text: 'Contact & Collaborations' })
-        ]),
       ]),
       el('aside', { class: 'editorial-collage', 'aria-label': 'Disciplines' }, [
                 el('ul', { class: 'disciplines-list' }, [
