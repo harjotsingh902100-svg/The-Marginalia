@@ -815,3 +815,118 @@ img {
     gap: 0.5rem;
   }
 }
+
+/* Recently Published Slideshow */
+.recent-slideshow {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 1.75rem;
+  box-shadow: var(--shadow-soft);
+}
+
+.recent-slide-frame {
+  display: grid;
+  grid-template-columns: 1.4fr auto;
+  gap: 1.5rem;
+  align-items: center;
+  transition: opacity 0.35s var(--ease-editorial), transform 0.35s var(--ease-editorial);
+}
+
+.recent-slide-frame.is-fading {
+  opacity: 0;
+  transform: translateY(6px);
+}
+
+.recent-slide-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+  margin-bottom: 0.55rem;
+}
+
+.recent-badge {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  font-weight: 600;
+  color: var(--accent);
+  background: rgba(158, 59, 40, 0.09);
+  padding: 0.2rem 0.55rem;
+  border-radius: 3px;
+}
+
+.recent-slide-title {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: clamp(1.55rem, 3vw, 2.15rem);
+  font-weight: 600;
+  line-height: 1.15;
+  margin: 0 0 0.55rem;
+}
+
+.recent-slide-title a:hover {
+  color: var(--accent);
+}
+
+.recent-slide-excerpt {
+  color: var(--muted);
+  font-size: 0.95rem;
+  margin: 0 0 0.85rem;
+  max-width: 60ch;
+}
+
+.recent-slide-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.recent-ctrl-btn {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--ink);
+  border-radius: 4px;
+  padding: 0.4rem 0.75rem;
+  font-size: 0.82rem;
+  cursor: pointer;
+  transition: border-color 0.2s var(--ease-editorial), color 0.2s var(--ease-editorial);
+}
+
+.recent-ctrl-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.recent-dots {
+  display: flex;
+  gap: 0.4rem;
+  margin-top: 1.15rem;
+}
+
+.recent-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  border: none;
+  padding: 0;
+  background: var(--border-strong);
+  cursor: pointer;
+  transition: background 0.2s var(--ease-editorial), width 0.2s var(--ease-editorial);
+}
+
+.recent-dot.is-active {
+  width: 22px;
+  background: var(--accent);
+}
+
+@media (max-width: 720px) {
+  .recent-slideshow {
+    padding: 1.25rem;
+  }
+
+  .recent-slide-frame {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+}
