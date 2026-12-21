@@ -332,3 +332,48 @@ window.renderContributorDashboardView = function (ctx) {
       root.appendChild(el('div', { class: 'notice', text: err.message }));
     });
 };
+
+function showMarginaliaDeleteConfirm_(onConfirm) {
+  const overlay = document.createElement('div');
+  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(28,24,20,0.48);display:flex;align-items:center;justify-content:center;padding:20px;z-index:9998;backdrop-filter:blur(3px);';
+  overlay.innerHTML =
+    '<div style="background:#fbf8f3;border:1px solid #e6dccf;border-radius:14px;max-width:420px;width:100%;padding:26px 24px;text-align:center;box-shadow:0 18px 48px rgba(0,0,0,0.18);font-family:inherit;">' +
+      '<h2 style="margin:0 0 8px;font-size:20px;color:#2b2520;">Request Account Deletion?</h2>' +
+      '<p style="margin:0 0 22px;font-size:14px;line-height:1.6;color:#5f554b;">' +
+        'Your request will be sent to The Marginalia editorial desk for review. You can keep using your account until it is processed.' +
+      '</p>' +
+      '<div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">' +
+        '<button type="button" id="margDelCancel" style="background:transparent;color:#5f554b;border:1px solid #d6cbbd;border-radius:8px;padding:9px 18px;font-size:14px;font-weight:500;cursor:pointer;">Cancel</button>' +
+        '<button type="button" id="margDelConfirm" style="background:#8f3d2e;color:#fff;border:none;border-radius:8px;padding:9px 18px;font-size:14px;font-weight:600;cursor:pointer;">Yes, Request Deletion</button>' +
+      '</div>' +
+    '</div>';
+
+  document.body.appendChild(overlay);
+  const close = () => overlay.remove();
+  overlay.querySelector('#margDelCancel').onclick = close;
+  overlay.onclick = (e) => { if (e.target === overlay) close(); };
+  overlay.querySelector('#margDelConfirm').onclick = () => {
+    const btn = overlay.querySelector('#margDelConfirm');
+    btn.disabled = true;
+    btn.textContent = 'Submitting...';
+    close();
+    if (typeof onConfirm === 'function') onConfirm();
+  };
+}
+
+function showMarginaliaNoticeModal_(title, message) {
+  const esc = (s) => String(s || '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+  const overlay = document.createElement('div');
+  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(28,24,20,0.48);display:flex;align-items:center;justify-content:center;padding:20px;z-index:9998;backdrop-filter:blur(3px);';
+  overlay.innerHTML =
+    '<div style="background:#fbf8f3;border:1px solid #e6dccf;border-radius:14px;max-width:400px;width:100%;padding:24px 22px;text-align:center;box-shadow:0 18px 48px rgba(0,0,0,0.18);font-family:inherit;">' +
+      '<h2 style="margin:0 0 8px;font-size:19px;color:#2b2520;">' + esc(title) + '</h2>' +
+      '<p style="margin:0 0 20px;font-size:14px;line-height:1.55;color:#5f554b;">' + esc(message) + '</p>' +
+      '<button type="button" id="margNoticeOk" style="background:#7a5c3e;color:#fff;border:none;border-radius:8px;padding:9px 22px;font-size:14px;font-weight:600;cursor:pointer;">Done</button>' +
+    '</div>';
+
+  document.body.appendChild(overlay);
+  const close = () => overlay.remove();
+  overlay.querySelector('#margNoticeOk').onclick = close;
+  overlay.onclick = (e) => { if (e.target === overlay) close(); };
+}
