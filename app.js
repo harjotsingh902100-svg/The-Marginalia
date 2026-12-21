@@ -1017,10 +1017,18 @@
       void root.offsetWidth;
       root.classList.add('route-enter');
       hideLoader();
+         clearTimeout(slowTimer);
+   if (navigator.onLine) hideNetBanner();
     })
     .catch(function () {
       STATE.boot = {};
       renderRoute();
       hideLoader();
+         clearTimeout(slowTimer);
+   showNetBanner(
+     '§ Dispatch Interrupted',
+     'We couldn’t reach the editorial desk just now. Check your connection and try again.',
+     true
+   );
     });
 })();
