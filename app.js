@@ -161,7 +161,7 @@
           class: 'hero-intro',
           text: 'An independent creative publication and multidisciplinary intellectual society where literature meets inquiry-spanning poetry, prose, essays, visual art, music, psychology, philosophy, science, and live gatherings.'
         }),
-                el('div', { class: 'hero-actions' }, [
+                        el('div', { class: 'hero-actions' }, [
           el('a', { href: '#/journal', 'data-route': '/journal', class: 'btn btn-primary', text: 'Explore the Journal' }),
           el('button', {
             type: 'button',
@@ -176,7 +176,8 @@
               const pick = items[Math.floor(Math.random() * items.length)];
               navigate('/article/' + encodeURIComponent(pick.slug || pick.submission_id));
             }
-          }),
+          })
+        ])
       ]),
       el('aside', { class: 'editorial-collage', 'aria-label': 'Disciplines' }, [
                 el('ul', { class: 'disciplines-list' }, [
