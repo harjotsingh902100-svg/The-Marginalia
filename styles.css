@@ -972,3 +972,18 @@ img {
 .route-enter {
   animation: marginalia-fade-in 0.35s var(--ease-editorial) both;
 }
+
+.disciplines-list li.discipline-link {
+  cursor: pointer;
+  transition: color 0.2s ease, transform 0.2s ease, background-color 0.2s ease;
+  border-radius: 4px;
+  padding-inline: 8px;
+}
+
+.disciplines-list li.discipline-link:hover,
+.disciplines-list li.discipline-link:focus-visible {
+  color: #9e3b28;
+  background: rgba(158, 59, 40, 0.05);
+  transform: translateX(3px);
+  outline: none;
+}
