@@ -168,15 +168,45 @@
         ])
       ]),
       el('aside', { class: 'editorial-collage', 'aria-label': 'Disciplines' }, [
-        el('ul', { class: 'disciplines-list' }, [
-          el('li', null, [el('span', { text: 'Poetry, Prose & Creative Writing' }), el('span', { text: 'I' })]),
-          el('li', null, [el('span', { text: 'Essays & Opinion' }), el('span', { text: 'II' })]),
-          el('li', null, [el('span', { text: 'Photography & Visual Art' }), el('span', { text: 'III' })]),
-          el('li', null, [el('span', { text: 'Music & Culture' }), el('span', { text: 'IV' })]),
-          el('li', null, [el('span', { text: 'Psychology & Philosophy' }), el('span', { text: 'V' })]),
-          el('li', null, [el('span', { text: 'Science & Academic Writing' }), el('span', { text: 'VI' })]),
-          el('li', null, [el('span', { text: 'Events, Workshops & Exhibitions' }), el('span', { text: 'VII' })])
-        ])
+                el('ul', { class: 'disciplines-list' }, [
+          ['Poetry, Prose & Creative Writing', 'I', 'poetry'],
+          ['Essays & Opinion', 'II', 'essay'],
+          ['Photography & Visual Art', 'III', 'visual'],
+          ['Music & Culture', 'IV', 'music'],
+          ['Psychology & Philosophy', 'V', 'psychology'],
+          ['Science & Academic Writing', 'VI', 'science'],
+          ['Events, Workshops & Exhibitions', 'VII', '__events__']
+        ].map(function (row) {
+          const label = row[0];
+          const numeral = row[1];
+          const keyword = row[2];
+          return el('li', {
+            class: 'discipline-link',
+            role: 'button',
+            tabindex: '0',
+            onclick: function () {
+              if (keyword === '__events__') {
+                navigate('/events');
+                return;
+              }
+              const match = (data.categories || []).find(function (c) {
+                return String(c.name || '').toLowerCase().indexOf(keyword) !== -1;
+              });
+              STATE.selectedCategory = match ? match.category_id : 'all';
+              STATE.searchQuery = match ? '' : keyword;
+              navigate('/journal');
+            },
+            onkeydown: function (e) {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                e.currentTarget.click();
+              }
+            }
+          }, [
+            el('span', { text: label }),
+            el('span', { text: numeral })
+          ]);
+        }))
       ])
     ]);
     frag.appendChild(hero);
