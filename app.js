@@ -924,6 +924,9 @@
         }
       }
       renderRoute();
+            root.classList.remove('route-enter');
+      void root.offsetWidth;
+      root.classList.add('route-enter');
       hideLoader();
     })
     .catch(function () {
