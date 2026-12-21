@@ -329,6 +329,8 @@ window.renderContributorDashboardView = function (ctx) {
       frag.appendChild(delSec);
 
       root.appendChild(frag);
+
+      maybeShowWelcomeConfetti_(data.profile);
     })
     .catch(err => {
       root.innerHTML = '';
