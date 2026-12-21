@@ -20,7 +20,7 @@ window.renderContributorDashboardView = function (ctx) {
     .then(data => {
       root.innerHTML = '';
       const frag = document.createDocumentFragment();
-      const userRole = data.profile.role || 'contributor';
+      const userRole = data.profile.role || 'reader';
       const userStatus = data.profile.status || 'active';
 
       // A. Brand-new Google user: Choose Reader or Contributor
@@ -144,9 +144,9 @@ window.renderContributorDashboardView = function (ctx) {
         return;
       }
 
-      // C. Reader profile view (simple access)
+      // C. Reader profile view (with option to apply as Contributor)
       if (userRole === 'reader') {
-        frag.appendChild(el('section', { class: 'section-block', style: 'max-width:560px;margin:0 auto;' }, [
+        const readerBox = el('section', { class: 'section-block', style: 'max-width:560px;margin:0 auto;' }, [
           el('h1', { class: 'section-title', text: 'Reader Profile' }),
           el('div', {
             class: 'section-sub',
@@ -154,22 +154,66 @@ window.renderContributorDashboardView = function (ctx) {
           }),
           el('div', { class: 'notice', style: 'margin-top:14px;' }, [
             el('span', { text: 'You have full reader access to browse and read The Marginalia.' })
-          ]),
-          el('div', { style: 'margin-top:16px;display:flex;gap:10px;flex-wrap:wrap;' }, [
-            el('a', { href: '#/', class: 'btn btn-primary', text: 'Browse Journal' }),
-            el('button', {
-              type: 'button',
-              class: 'btn btn-secondary',
-              text: 'Sign Out',
-              onclick: function () {
-                STATE.idToken = '';
-                STATE.session = null;
-                sessionStorage.removeItem('marginalia_id_token');
-                window.location.hash = '#/login';
-              }
-            })
           ])
-        ]));
+        ]);
+
+        const applyHost = el('div', { style: 'margin-top:16px;' });
+        const applyStatus = el('div', { style: 'margin-top:10px;' });
+
+        const actionRow = el('div', { style: 'margin-top:16px;display:flex;gap:10px;flex-wrap:wrap;' }, [
+          el('a', { href: '#/', class: 'btn btn-primary', text: 'Browse Journal' }),
+          el('button', {
+            type: 'button',
+            class: 'btn btn-secondary',
+            text: 'Apply to Contribute',
+            onclick: function () {
+              applyHost.innerHTML = '';
+              applyStatus.innerHTML = '';
+              const bioInput = el('textarea', {
+                rows: 3,
+                placeholder: 'Tell the editors a little about yourself or what you would like to contribute (optional)'
+              });
+              applyHost.appendChild(el('form', {
+                class: 'form-grid',
+                onsubmit: async function (e) {
+                  e.preventDefault();
+                  applyStatus.innerHTML = '';
+                  try {
+                    const res = await runGas('apiApplyToBeContributor', STATE.idToken, bioInput.value);
+                    showMarginaliaNoticeModal_(
+                      'Application Submitted',
+                      (res && res.message) || 'Your contributor application has been sent for review.'
+                    );
+                    window.renderContributorDashboardView(ctx);
+                  } catch (err) {
+                    applyStatus.appendChild(el('div', { class: 'notice', text: err.message }));
+                  }
+                }
+              }, [
+                el('div', { class: 'field' }, [el('label', { text: 'Short Note / Bio' }), bioInput]),
+                el('div', null, [
+                  el('button', { type: 'submit', class: 'btn btn-primary', text: 'Submit Application' })
+                ])
+              ]));
+            }
+          }),
+          el('button', {
+            type: 'button',
+            class: 'btn btn-secondary',
+            text: 'Sign Out',
+            onclick: function () {
+              STATE.idToken = '';
+              STATE.session = null;
+              sessionStorage.removeItem('marginalia_id_token');
+              window.location.hash = '#/login';
+            }
+          })
+        ]);
+
+        readerBox.appendChild(actionRow);
+        readerBox.appendChild(applyHost);
+        readerBox.appendChild(applyStatus);
+        frag.appendChild(readerBox);
         root.appendChild(frag);
         return;
       }
