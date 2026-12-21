@@ -409,29 +409,55 @@
     }
     frag.appendChild(eventsSection);
 
-    const aboutSection = el('section', { class: 'section-block', id: 'about' }, [
+        const aboutSection = el('section', { class: 'section-block', id: 'about' }, [
       el('div', { class: 'section-header' }, [
-        el('h2', { class: 'section-title', text: 'About The Marginalia' })
+        el('h2', { class: 'section-title', text: 'About The Marginalia' }),
+        el('span', { class: 'section-sub', text: 'Masthead & Manifesto' })
       ]),
-      el('p', {
-        class: 'hero-intro',
-        text: 'The Marginalia exists for the notes written in the margins-where disciplined scholarship meets imaginative risk. We publish thoughtful creative and intellectual work across disciplines and host conversations, workshops, exhibitions, and competitions open to curious minds.'
-      }),
-      el('div', { class: 'founding-grid' }, [
-        el('div', { class: 'founding-card' }, [
-          el('div', { class: 'founding-role', text: 'Editorial & Society' }),
-          el('div', { class: 'founding-name', text: 'Founding Editorial Circle' }),
-          el('div', { class: 'subtle-date', text: 'Curating print-grade essays, poetry, and visual inquiry.' })
+      el('div', { class: 'about-editorial' }, [
+        el('div', null, [
+          el('p', {
+            class: 'about-manifesto',
+            text: 'The Marginalia exists for the notes written in the margins—where disciplined scholarship meets imaginative risk. We publish thoughtful creative and intellectual work across disciplines and host conversations, workshops, exhibitions, and competitions open to curious minds.'
+          }),
+          el('blockquote', {
+            class: 'about-pullquote',
+            text: '“Where literature meets inquiry, and every footnote is allowed a voice of its own.”'
+          })
         ]),
-        el('div', { class: 'founding-card' }, [
-          el('div', { class: 'founding-role', text: 'Programming & Gatherings' }),
-          el('div', { class: 'founding-name', text: 'Events & Competitions Desk' }),
-          el('div', { class: 'subtle-date', text: 'Hosting salons, workshops, exhibitions, and open calls.' })
-        ]),
-        el('div', { class: 'founding-card' }, [
-          el('div', { class: 'founding-role', text: 'Cross-Disciplinary Craft' }),
-          el('div', { class: 'founding-name', text: 'Visual, Cultural & Science Fellows' }),
-          el('div', { class: 'subtle-date', text: 'Bridging arts, humanities, music, and empirical thought.' })
+        el('div', { class: 'about-ledger' }, [
+          el('div', { class: 'about-ledger-row' }, [
+            el('div', { class: 'about-ledger-role', text: 'Editorial & Society' }),
+            el('div', { class: 'about-ledger-name', text: 'Founding Editorial Circle' }),
+            el('div', { class: 'about-ledger-desc', text: 'Curating print-grade essays, poetry, and visual inquiry.' })
+          ]),
+          el('div', { class: 'about-ledger-row' }, [
+            el('div', { class: 'about-ledger-role', text: 'Programming & Gatherings' }),
+            el('div', { class: 'about-ledger-name', text: 'Events & Competitions Desk' }),
+            el('div', { class: 'about-ledger-desc', text: 'Hosting salons, workshops, exhibitions, and open calls.' })
+          ]),
+          el('div', { class: 'about-ledger-row' }, [
+            el('div', { class: 'about-ledger-role', text: 'Cross-Disciplinary Craft' }),
+            el('div', { class: 'about-ledger-name', text: 'Visual, Cultural & Science Fellows' }),
+            el('div', { class: 'about-ledger-desc', text: 'Bridging arts, humanities, music, and empirical thought.' })
+          ])
+        ])
+      ]),
+      el('div', { class: 'about-founder' }, [
+        el('div', { class: 'about-founder-kicker', text: '§ Founder' }),
+        el('h3', { class: 'about-founder-name', text: 'Harjot Singh' }),
+        el('div', { class: 'about-founder-rule' }),
+        el('div', { class: 'about-founder-label', text: 'Favourite Line' }),
+        el('p', {
+          class: 'about-founder-line',
+          text: '“the cold never lasts my darling, it just teaches your heart how to burn.”'
+        })
+      ]),
+      el('div', { class: 'about-colophon' }, [
+        el('span', { text: '§ Independent Digital Print · Est. 2026' }),
+        el('div', { style: 'display:flex;gap:14px;flex-wrap:wrap' }, [
+          el('a', { href: '#/propose', 'data-route': '/propose', class: 'section-sub', text: 'Propose an idea ->' }),
+          el('a', { href: '#/contact', 'data-route': '/contact', class: 'section-sub', text: 'Write to the desk ->' })
         ])
       ])
     ]);
