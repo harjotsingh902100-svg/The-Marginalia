@@ -878,7 +878,40 @@
   }
 
   window.addEventListener('hashchange', renderRoute);
+  function renderSkeletonHome() {
+    if (!root) return;
+    const frag = document.createDocumentFragment();
+    frag.appendChild(el('section', { class: 'section-block' }, [
+      el('div', { class: 'section-header' }, [
+        el('div', { class: 'skel', style: 'width:190px;height:26px' })
+      ]),
+      el('div', { class: 'skel-card' }, [
+        el('div', { class: 'skel skel-badge' }),
+        el('div', { class: 'skel skel-title lg' }),
+        el('div', { class: 'skel skel-line' }),
+        el('div', { class: 'skel skel-line short' })
+      ])
+    ]));
+    frag.appendChild(el('section', { class: 'section-block' }, [
+      el('div', { class: 'section-header' }, [
+        el('div', { class: 'skel', style: 'width:150px;height:26px' })
+      ]),
+      el('div', { class: 'picks-grid' }, [0, 1].map(function () {
+        return el('div', { class: 'skel-card' }, [
+          el('div', { class: 'skel skel-badge' }),
+          el('div', { class: 'skel skel-title' }),
+          el('div', { class: 'skel skel-line' }),
+          el('div', { class: 'skel skel-line short' })
+        ]);
+      }))
+    ]));
+    root.innerHTML = '';
+    root.appendChild(frag);
+  }
 
+  if (getRoute() === '/' || getRoute() === '') {
+    renderSkeletonHome();
+  }
   runGas('apiGetBootstrapData')
     .then(async function (boot) {
       STATE.boot = boot || {};
