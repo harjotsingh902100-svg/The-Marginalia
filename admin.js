@@ -78,6 +78,10 @@ window.renderAdminDashboardView = function (ctx) {
           { id: 'events', label: 'Events (' + data.events.length + ')' },
           { id: 'categories', label: 'Categories' },
           { id: 'inbox', label: 'Proposals & Inbox' },
+                    {
+            id: 'applications',
+            label: 'Applications (' + (data.users || []).filter(u => String(u.status || '').toLowerCase() === 'pending_approval').length + ')'
+          },
           { id: 'users', label: 'Users (' + data.users.length + ')' },
           { id: 'newsletter', label: 'Newsletter & Stats' }
         ];
