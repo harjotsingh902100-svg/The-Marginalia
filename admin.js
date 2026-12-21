@@ -148,12 +148,16 @@ window.renderAdminDashboardView = function (ctx) {
                 })
               ]);
 
+                            const infoChildren = [
+                el('strong', { text: u.display_name || u.email }),
+                el('div', { class: 'subtle-date', text: u.email })
+              ];
+              if (u.short_bio) {
+                infoChildren.push(el('div', { class: 'pick-excerpt', text: u.short_bio }));
+              }
+
               appsUl.appendChild(el('li', null, [
-                el('div', null, [
-                  el('strong', { text: u.display_name || u.email }),
-                  el('div', { class: 'subtle-date', text: u.email }),
-                  u.short_bio ? el('div', { class: 'pick-excerpt', text: u.short_bio }) : null
-                ]),
+                el('div', null, infoChildren),
                 actions
               ]));
             });
