@@ -20,8 +20,161 @@ window.renderContributorDashboardView = function (ctx) {
     .then(data => {
       root.innerHTML = '';
       const frag = document.createDocumentFragment();
+      const userRole = data.profile.role || 'contributor';
+      const userStatus = data.profile.status || 'active';
 
-      // Header
+      // A. Brand-new Google user: Choose Reader or Contributor
+      if (userRole === 'pending_choice' || userStatus === 'pending_choice') {
+        const choiceBox = el('section', { class: 'section-block', style: 'max-width:560px;margin:0 auto;' }, [
+          el('h1', { class: 'section-title', text: 'Welcome to The Marginalia' }),
+          el('p', {
+            class: 'section-sub',
+            text: 'Your Google account is verified. How would you like to join?'
+          })
+        ]);
+        const formHost = el('div', { style: 'margin-top:16px;' });
+        const statusHost = el('div', { style: 'margin-top:12px;' });
+
+        const btnRow = el('div', { style: 'display:flex;gap:12px;flex-wrap:wrap;margin-top:12px;' }, [
+          el('button', {
+            type: 'button',
+            class: 'btn btn-primary',
+            text: 'Join as a Reader',
+            onclick: function () {
+              formHost.innerHTML = '';
+              statusHost.innerHTML = '';
+              const rName = el('input', { type: 'text', required: true, value: data.profile.display_name || '' });
+              formHost.appendChild(el('form', {
+                class: 'form-grid',
+                onsubmit: async function (e) {
+                  e.preventDefault();
+                  statusHost.innerHTML = '';
+                  try {
+                    await runGas('apiSelectReaderRole', STATE.idToken, { display_name: rName.value });
+                    window.renderContributorDashboardView(ctx);
+                  } catch (err) {
+                    statusHost.appendChild(el('div', { class: 'notice', text: err.message }));
+                  }
+                }
+              }, [
+                el('div', { class: 'field' }, [el('label', { text: 'Display Name *' }), rName]),
+                el('div', null, [el('button', { type: 'submit', class: 'btn btn-primary', text: 'Finish Reader Profile' })])
+              ]));
+            }
+          }),
+          el('button', {
+            type: 'button',
+            class: 'btn btn-secondary',
+            text: 'Apply as a Contributor',
+            onclick: function () {
+              formHost.innerHTML = '';
+              statusHost.innerHTML = '';
+              const cName = el('input', { type: 'text', required: true, value: data.profile.display_name || '' });
+              const cVis = el('select', null, [
+                el('option', { value: 'name_only', text: 'Display name only' }),
+                el('option', { value: 'name_bio', text: 'Display name and short bio' }),
+                el('option', { value: 'full_profile', text: 'Full author profile' })
+              ]);
+              const cShort = el('textarea', { rows: 2, placeholder: 'Short bio (up to 260 characters)' });
+              const cFull = el('textarea', { rows: 4, placeholder: 'Full biography' });
+              formHost.appendChild(el('form', {
+                class: 'form-grid',
+                onsubmit: async function (e) {
+                  e.preventDefault();
+                  statusHost.innerHTML = '';
+                  try {
+                    const res = await runGas('apiSubmitContributorApplication', STATE.idToken, {
+                      display_name: cName.value,
+                      visibility: cVis.value,
+                      short_bio: cShort.value,
+                      full_bio: cFull.value
+                    });
+                    showMarginaliaNoticeModal_(
+                      'Application Submitted',
+                      (res && res.message) || 'You will be notified by email once approved.'
+                    );
+                    window.renderContributorDashboardView(ctx);
+                  } catch (err) {
+                    statusHost.appendChild(el('div', { class: 'notice', text: err.message }));
+                  }
+                }
+              }, [
+                el('div', { class: 'field' }, [el('label', { text: 'Display Name *' }), cName]),
+                el('div', { class: 'field' }, [el('label', { text: 'Public Profile Visibility' }), cVis]),
+                el('div', { class: 'field' }, [el('label', { text: 'Short Bio' }), cShort]),
+                el('div', { class: 'field' }, [el('label', { text: 'Full Bio' }), cFull]),
+                el('div', null, [el('button', { type: 'submit', class: 'btn btn-primary', text: 'Submit for Admin Approval' })])
+              ]));
+            }
+          })
+        ]);
+
+        choiceBox.appendChild(btnRow);
+        choiceBox.appendChild(formHost);
+        choiceBox.appendChild(statusHost);
+        frag.appendChild(choiceBox);
+        root.appendChild(frag);
+        return;
+      }
+
+      // B. Contributor waiting for admin approval
+      if (userRole === 'contributor' && userStatus === 'pending_approval') {
+        frag.appendChild(el('section', { class: 'section-block', style: 'max-width:560px;margin:0 auto;' }, [
+          el('h1', { class: 'section-title', text: 'Application Under Review' }),
+          el('div', {
+            class: 'notice',
+            text: 'Your contributor profile has been submitted for admin approval. You can browse The Marginalia in the meantime and will be notified via email once approved.'
+          }),
+          el('div', { style: 'margin-top:16px;display:flex;gap:10px;flex-wrap:wrap;' }, [
+            el('a', { href: '#/', class: 'btn btn-primary', text: 'Browse Journal' }),
+            el('button', {
+              type: 'button',
+              class: 'btn btn-secondary',
+              text: 'Sign Out',
+              onclick: function () {
+                STATE.idToken = '';
+                STATE.session = null;
+                sessionStorage.removeItem('marginalia_id_token');
+                window.location.hash = '#/login';
+              }
+            })
+          ])
+        ]));
+        root.appendChild(frag);
+        return;
+      }
+
+      // C. Reader profile view (simple access)
+      if (userRole === 'reader') {
+        frag.appendChild(el('section', { class: 'section-block', style: 'max-width:560px;margin:0 auto;' }, [
+          el('h1', { class: 'section-title', text: 'Reader Profile' }),
+          el('div', {
+            class: 'section-sub',
+            text: 'Signed in as ' + data.profile.display_name + ' · ' + data.profile.email
+          }),
+          el('div', { class: 'notice', style: 'margin-top:14px;' }, [
+            el('span', { text: 'You have full reader access to browse and read The Marginalia.' })
+          ]),
+          el('div', { style: 'margin-top:16px;display:flex;gap:10px;flex-wrap:wrap;' }, [
+            el('a', { href: '#/', class: 'btn btn-primary', text: 'Browse Journal' }),
+            el('button', {
+              type: 'button',
+              class: 'btn btn-secondary',
+              text: 'Sign Out',
+              onclick: function () {
+                STATE.idToken = '';
+                STATE.session = null;
+                sessionStorage.removeItem('marginalia_id_token');
+                window.location.hash = '#/login';
+              }
+            })
+          ])
+        ]));
+        root.appendChild(frag);
+        return;
+      }
+
+      // Header (Approved Contributor / Admin Dashboard)
       frag.appendChild(el('div', { class: 'section-header' }, [
         el('div', null, [
           el('h1', { class: 'section-title', text: 'Contributor Dashboard' }),
@@ -329,7 +482,6 @@ window.renderContributorDashboardView = function (ctx) {
       frag.appendChild(delSec);
 
       root.appendChild(frag);
-
       maybeShowWelcomeConfetti_(data.profile);
     })
     .catch(err => {
