@@ -289,7 +289,7 @@ window.renderContributorDashboardView = function (ctx) {
       profSec.appendChild(profForm);
       frag.appendChild(profSec);
 
-           // 6. Account Deletion Request
+      // 6. Account Deletion Request
       const delSec = el('section', { class: 'section-block' }, [
         el('h2', { class: 'section-title', text: 'Account Deletion' }),
         data.profile.status === 'deletion_requested'
@@ -327,6 +327,9 @@ window.renderContributorDashboardView = function (ctx) {
             ])
       ]);
       frag.appendChild(delSec);
+
+      root.appendChild(frag);
+    })
     .catch(err => {
       root.innerHTML = '';
       root.appendChild(el('div', { class: 'notice', text: err.message }));
